@@ -7,6 +7,10 @@ Reads two inputs:
 - **Kindle macOS app HTML notebook exports** (one book per file). This is the only export route for sideloaded ePubs, which Kindle's sync and notebook tools don't cover.
 - **`My Clippings.txt`** (many books per file), as written by a physical Kindle or by any reader using the same format, such as the Xteink X3 running [CrossInk](https://github.com/uxjulia/CrossInk).
 
+![A Kindle notebook export, previewed: its properties, then highlights grouped by chapter, each a quote with its colour, page and location](docs/images/inkwell-export.png)
+
+*A Kindle notebook export, previewed as Obsidian's reading view shows it (demo data: the book and highlights are invented).*
+
 ## Features
 
 - Converts Kindle macOS HTML notebook exports to clean Markdown
@@ -22,7 +26,6 @@ Reads two inputs:
 - Supports all Kindle citation formats: MLA, APA, Chicago Style, or None
 - Configurable default export folder (supports multiple config locations)
 - Automatic file naming based on author and title
-- Fully unit tested (66 tests) with cargo clippy compliance
 
 ## Installation
 
@@ -56,6 +59,10 @@ inkwell "/Volumes/KINDLE/documents/My Clippings.txt"
 
 Both dialects are handled. A physical Kindle writes `Location 123-125` (the note records the first number) and also emits notes and bookmarks; CrossInk writes the chapter title instead, which becomes the section heading. The frontmatter `inkwell-source` property says which: `kindle-clippings` or `crossink-clippings`. Malformed or empty clippings are skipped with a warning on stderr.
 
+![A book imported from My Clippings.txt: highlights, a note and a bookmark, each with its location](docs/images/inkwell-clippings.png)
+
+*The Markdown written for one book from a Kindle's `My Clippings.txt`.*
+
 ### Specify Output File
 
 Only valid when the input holds a single book.
@@ -70,9 +77,17 @@ inkwell "/path/to/Book Title - Notebook.html" -o "/path/to/output.md"
 inkwell "/path/to/Book Title - Notebook.html" -d "/different/folder"
 ```
 
+### Use a Specific Config File
+
+```bash
+inkwell --config /path/to/inkwell.toml "/path/to/Book Title - Notebook.html"
+```
+
+The named file is the only config read; inkwell fails if it doesn't exist.
+
 ## Configuration
 
-Inkwell looks for configuration files in this order:
+Without `--config`, inkwell looks for configuration files in this order:
 1. `./config.toml` (current directory)
 2. `config.toml` in the same directory as the binary
 3. `~/.config/inkwell/config.toml` (user config directory)
@@ -84,6 +99,10 @@ default_export_folder = "/path/to/your/obsidian/vault/highlights"
 
 # Highlight layout (optional): "quote" (default) or "line"
 highlight_layout = "quote"
+
+# Fixed inkwell-last-run-date (optional), for repeatable output such as demos
+# and tests; leave unset to stamp the current time
+# pinned_run_date = "2026-11-01T09:00"
 
 # Highlight colours (optional; these are the defaults)
 [highlight_colours]
@@ -128,8 +147,6 @@ If no config file is found, inkwell defaults to `~/Documents/Inkwell`.
 5. Save the HTML file
 6. Run inkwell on the exported file
 
-**Note:** This tool is specifically designed for sideloaded ePub files in Kindle where the official Kindle API and sync tools don't provide export functionality. All four citation formats are fully supported.
-
 ## Output Format
 
 The generated Markdown includes:
@@ -138,7 +155,7 @@ The generated Markdown includes:
   - `title`, `author` and `citation` (Kindle's `Citation (Style):` label dropped; the Metadata section keeps it)
   - `inkwell-source`: `kindle-export`, `kindle-clippings` or `crossink-clippings`
   - `inkwell-highlights-count`
-  - `inkwell-last-run-date`: when inkwell last wrote the note (`YYYY-MM-DDTHH:MM`, an Obsidian date-time)
+  - `inkwell-last-run-date`: when inkwell last wrote the note (`YYYY-MM-DDTHH:MM`, an Obsidian date-time), or `pinned_run_date` if set
   - `inkwell-version`
   - Properties inkwell owns carry the `inkwell-` prefix so they don't clash with others in your vault, such as Web Clipper's `source` URL or a note's `created` date
 - Book metadata section
@@ -156,7 +173,7 @@ citation: "Author, Name. Book Title. , 2025. Kindle file."
 inkwell-source: kindle-export
 inkwell-highlights-count: 1
 inkwell-last-run-date: "2025-11-02T17:15"
-inkwell-version: 0.2.0
+inkwell-version: 0.2.1
 ---
 
 # Book Title
@@ -182,9 +199,20 @@ inkwell-version: 0.2.0
 ---
 ```
 
+## Demo Data
+
+`demo/` holds invented inputs for trying inkwell out (all titles, authors and passages are made up): `My Clippings.txt` with two Kindle-dialect books and one CrossInk book, and `Tidewater Methods - Notebook.html`, a Kindle notebook export.
+
+```bash
+printf 'default_export_folder = "/tmp/inkwell-demo"\npinned_run_date = "2026-11-01T09:00"\n' > /tmp/inkwell-demo.toml
+inkwell --config /tmp/inkwell-demo.toml "demo/My Clippings.txt"
+```
+
+With `pinned_run_date` set, repeated runs give byte-identical notes.
+
 ## Development
 
-Run tests (66 tests):
+Run tests (76 tests):
 
 ```bash
 cargo test

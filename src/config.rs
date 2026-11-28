@@ -1,7 +1,10 @@
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+/// `inkwell-last-run-date` format: an Obsidian date-time.
+pub const RUN_DATE_FORMAT: &str = "%Y-%m-%dT%H:%M";
 
 /// Markup used for a coloured span.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -74,6 +77,10 @@ pub struct Config {
     /// keep working, never written back.
     #[serde(default, skip_serializing)]
     enable_painter_highlights: bool,
+    /// Fixed `inkwell-last-run-date` (`YYYY-MM-DDTHH:MM`), so repeated runs
+    /// give byte-identical notes. Unset means the current time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pinned_run_date: Option<String>,
 }
 
 impl Default for Config {
@@ -85,6 +92,7 @@ impl Default for Config {
             highlight_layout: HighlightLayout::default(),
             highlight_colours: Some(HighlightColours::default()),
             enable_painter_highlights: false,
+            pinned_run_date: None,
         }
     }
 }
@@ -105,6 +113,34 @@ impl Config {
             layout: self.highlight_layout,
             colours: self.highlight_colours(),
         }
+    }
+
+    /// The `inkwell-last-run-date` to stamp on notes: the pinned value if set,
+    /// otherwise now.
+    pub fn run_date(&self) -> String {
+        self.pinned_run_date
+            .clone()
+            .unwrap_or_else(|| chrono::Local::now().format(RUN_DATE_FORMAT).to_string())
+    }
+
+    /// Parse a config file's contents, validating and normalising
+    /// `pinned_run_date`.
+    pub fn from_toml(contents: &str) -> Result<Self> {
+        let mut config: Config = toml::from_str(contents).context("Failed to parse config file")?;
+        if let Some(pinned) = &config.pinned_run_date {
+            let parsed = chrono::NaiveDateTime::parse_from_str(pinned, RUN_DATE_FORMAT)
+                .with_context(|| format!("pinned_run_date {pinned:?} is not YYYY-MM-DDTHH:MM"))?;
+            config.pinned_run_date = Some(parsed.format(RUN_DATE_FORMAT).to_string());
+        }
+        Ok(config)
+    }
+
+    /// Read only `path`, as given with `--config`: no other location is
+    /// tried and nothing is auto-created.
+    pub fn load_from(path: &Path) -> Result<Self> {
+        let contents = fs::read_to_string(path)
+            .with_context(|| format!("Failed to read config file {path:?}"))?;
+        Self::from_toml(&contents).with_context(|| format!("In config file {path:?}"))
     }
 
     pub fn load() -> Result<Self> {
@@ -137,11 +173,7 @@ impl Config {
         };
 
         if config_path.exists() {
-            let contents = fs::read_to_string(&config_path)
-                .context(format!("Failed to read config file: {:?}", config_path))?;
-            let config: Config =
-                toml::from_str(&contents).context("Failed to parse config file")?;
-            Ok(config)
+            Self::load_from(&config_path)
         } else {
             // Only auto-create in user config directory
             if let Some(user_path) = user_config {
@@ -171,7 +203,56 @@ mod tests {
 
     fn parse(extra: &str) -> Result<Config> {
         let contents = format!("default_export_folder = \"/tmp/notes\"\n{}", extra);
-        Ok(toml::from_str(&contents)?)
+        Config::from_toml(&contents)
+    }
+
+    #[test]
+    fn run_date_is_the_pinned_value_when_set() -> Result<()> {
+        let config = parse("pinned_run_date = \"2026-11-01T09:00\"")?;
+        assert_eq!(config.run_date(), "2026-11-01T09:00");
+        Ok(())
+    }
+
+    #[test]
+    fn pinned_run_date_is_normalised() -> Result<()> {
+        let config = parse("pinned_run_date = \"2026-1-1T9:05\"")?;
+        assert_eq!(config.run_date(), "2026-01-01T09:05");
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_malformed_pinned_run_date() {
+        assert!(parse("pinned_run_date = \"1 November 2026\"").is_err());
+        assert!(parse("pinned_run_date = \"2026-11-01\"").is_err());
+    }
+
+    #[test]
+    fn run_date_is_now_without_a_pin() -> Result<()> {
+        let run_date = parse("")?.run_date();
+        assert!(
+            chrono::NaiveDateTime::parse_from_str(&run_date, RUN_DATE_FORMAT).is_ok(),
+            "{run_date}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn default_config_does_not_write_pinned_run_date() -> Result<()> {
+        let written = toml::to_string_pretty(&Config::default())?;
+        assert!(!written.contains("pinned_run_date"), "{written}");
+        Ok(())
+    }
+
+    #[test]
+    fn load_from_missing_file_is_an_error() {
+        let missing = std::env::temp_dir().join("inkwell-no-such-dir/inkwell.toml");
+        let error = Config::load_from(&missing).err().map(|e| format!("{e:#}"));
+        assert!(
+            error
+                .as_deref()
+                .is_some_and(|e| e.contains("inkwell-no-such-dir")),
+            "{error:?}"
+        );
     }
 
     #[test]

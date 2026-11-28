@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.1] - 2026-11-28
+
+### Added
+- `--config <file>` option: the named file is the only config read, so a run can't pick up `./config.toml` or the user config by accident; a missing file is an error
+- `pinned_run_date` config option fixing `inkwell-last-run-date`, so repeated runs give byte-identical notes
+- Invented demo inputs in `demo/`: a `My Clippings.txt` in both Kindle and CrossInk dialects, and a Kindle HTML notebook export with several colours, sections, a note and a bookmark
+- End-to-end tests running the binary: `--config` precedence, and byte-identical demo output with a pinned date
+
 ## [0.2.0] - 2026-10-04
 
 **Breaking:** frontmatter properties renamed; update any Bases or Dataview queries over inkwell notes. Notes are rebuilt on every run, so re-running inkwell updates them.

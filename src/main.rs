@@ -29,6 +29,11 @@ struct Args {
     #[arg(short, long, value_name = "OUTPUT_FILE")]
     output: Option<PathBuf>,
 
+    /// Config file to use instead of searching ./config.toml, the binary's
+    /// folder and ~/.config/inkwell
+    #[arg(long, value_name = "CONFIG_FILE")]
+    config: Option<PathBuf>,
+
     /// Override the default export folder for this conversion
     #[arg(short = 'd', long, value_name = "DIRECTORY")]
     export_dir: Option<PathBuf>,
@@ -56,8 +61,13 @@ impl Destination {
 fn main() -> Result<()> {
     let args = Args::parse();
 
-    let config = config::Config::load().context("Failed to load configuration")?;
+    let config = match &args.config {
+        Some(path) => config::Config::load_from(path),
+        None => config::Config::load(),
+    }
+    .context("Failed to load configuration")?;
     let format = config.highlight_format();
+    let run_date = config.run_date();
 
     let content = fs::read_to_string(&args.input).map_err(|e| {
         anyhow::anyhow!("Failed to read file {:?}: {} ({})", args.input, e, e.kind())
@@ -79,7 +89,7 @@ fn main() -> Result<()> {
     println!("  Input:  {:?}", args.input);
     for book in &books {
         let output_path = destination.path_for(book);
-        write_note(book, &output_path, format)?;
+        write_note(book, &output_path, format, &run_date)?;
         println!("  Output: {:?}", output_path);
     }
 
@@ -110,9 +120,14 @@ fn is_clippings_file(input: &Path) -> bool {
         .is_some_and(|ext| ext.eq_ignore_ascii_case("txt"))
 }
 
-fn write_note(book: &Book, output_path: &Path, format: HighlightFormat) -> Result<()> {
-    let markdown =
-        markdown::generate_markdown(book, format).context("Failed to generate Markdown")?;
+fn write_note(
+    book: &Book,
+    output_path: &Path,
+    format: HighlightFormat,
+    run_date: &str,
+) -> Result<()> {
+    let markdown = markdown::generate_markdown(book, format, run_date)
+        .context("Failed to generate Markdown")?;
 
     if let Some(parent) = output_path.parent() {
         fs::create_dir_all(parent).context("Failed to create output directory")?;

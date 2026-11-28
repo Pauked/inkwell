@@ -1,12 +1,11 @@
 use crate::config::{ColourStyle, HighlightColours, HighlightFormat, HighlightLayout};
 use crate::parser::{Book, Bookmark, Entry, Highlight, Note};
 use anyhow::Result;
-use chrono::Local;
 
-/// Render a book to Markdown, stamping the frontmatter with the current time.
-pub fn generate_markdown(book: &Book, format: HighlightFormat) -> Result<String> {
-    let timestamp = Local::now().format("%Y-%m-%dT%H:%M").to_string();
-    render_markdown(book, format, &timestamp, env!("CARGO_PKG_VERSION"))
+/// Render a book to Markdown, stamping the frontmatter with `run_date` and
+/// this build's version.
+pub fn generate_markdown(book: &Book, format: HighlightFormat, run_date: &str) -> Result<String> {
+    render_markdown(book, format, run_date, env!("CARGO_PKG_VERSION"))
 }
 
 /// Render a book to Markdown with an explicit `inkwell-last-run-date` and
@@ -646,7 +645,7 @@ mod tests {
             sections: vec![],
         };
 
-        let markdown = generate_markdown(&book, quote(PLAIN)).unwrap();
+        let markdown = generate_markdown(&book, quote(PLAIN), "2026-11-01T09:00").unwrap();
 
         assert!(markdown.contains("---"));
         assert!(markdown.contains("title: \"Test Book\""));
@@ -655,14 +654,7 @@ mod tests {
         assert!(markdown.contains("\ninkwell-source: kindle-export\n"));
         assert!(markdown.contains("\ninkwell-highlights-count: 0\n"));
         assert!(!markdown.contains("\nsource:") && !markdown.contains("\ncreated:"));
-        let run_date = markdown
-            .lines()
-            .find_map(|line| line.strip_prefix("inkwell-last-run-date: "))
-            .unwrap_or_default();
-        assert!(
-            chrono::NaiveDateTime::parse_from_str(run_date, "\"%Y-%m-%dT%H:%M\"").is_ok(),
-            "{run_date}"
-        );
+        assert!(markdown.contains("\ninkwell-last-run-date: \"2026-11-01T09:00\"\n"));
         let version_line = format!("\ninkwell-version: {}\n", env!("CARGO_PKG_VERSION"));
         assert!(markdown.contains(&version_line), "{markdown}");
     }
@@ -694,7 +686,7 @@ mod tests {
             }],
         };
 
-        let markdown = generate_markdown(&book, quote(PAINTER_LABEL)).unwrap();
+        let markdown = generate_markdown(&book, quote(PAINTER_LABEL), "2026-11-01T09:00").unwrap();
 
         assert!(markdown.contains("### Chapter 1"));
         assert!(markdown.contains("> First highlight"));

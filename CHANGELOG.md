@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.2] - 2026-12-05
+
+### Fixed
+
+- Dependency bump for security fixes: rand updated to patched versions, clearing the open Dependabot alerts. No code changes.
+
 ## [0.2.1] - 2026-11-28
 
 ### Added

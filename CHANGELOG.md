@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.5] - 2026-12-15
+
+### Changed
+
+- chrono → jiff for the run date (chrono is unmaintained). `pinned_run_date` is read and normalised as before.
+
 ## [0.2.4] - 2026-12-15
 
 ### Changed

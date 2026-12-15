@@ -1,6 +1,6 @@
 [package]
 name = "inkwell"
-version = "0.2.4"
+version = "0.2.5"
 edition = "2024"
 description = "Inkwell - e-reader highlights to Obsidian Markdown"
 authors = ["Paul Healey"]
@@ -11,7 +11,7 @@ scraper = "0.24"
 serde = { version = "1.0", features = ["derive"] }
 toml = "1"
 anyhow = "1.0"
-chrono = "0.4"
+jiff = "1"
 
 [profile.dev]
 # Line tables keep backtraces readable; full debug info makes target/ huge.

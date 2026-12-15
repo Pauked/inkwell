@@ -118,9 +118,11 @@ impl Config {
     /// The `inkwell-last-run-date` to stamp on notes: the pinned value if set,
     /// otherwise now.
     pub fn run_date(&self) -> String {
-        self.pinned_run_date
-            .clone()
-            .unwrap_or_else(|| chrono::Local::now().format(RUN_DATE_FORMAT).to_string())
+        self.pinned_run_date.clone().unwrap_or_else(|| {
+            jiff::ZonedDateTime::now()
+                .strftime(RUN_DATE_FORMAT)
+                .to_string()
+        })
     }
 
     /// Parse a config file's contents, validating and normalising
@@ -128,9 +130,9 @@ impl Config {
     pub fn from_toml(contents: &str) -> Result<Self> {
         let mut config: Config = toml::from_str(contents).context("Failed to parse config file")?;
         if let Some(pinned) = &config.pinned_run_date {
-            let parsed = chrono::NaiveDateTime::parse_from_str(pinned, RUN_DATE_FORMAT)
+            let parsed = jiff::civil::DateTime::strptime(RUN_DATE_FORMAT, pinned)
                 .with_context(|| format!("pinned_run_date {pinned:?} is not YYYY-MM-DDTHH:MM"))?;
-            config.pinned_run_date = Some(parsed.format(RUN_DATE_FORMAT).to_string());
+            config.pinned_run_date = Some(parsed.strftime(RUN_DATE_FORMAT).to_string());
         }
         Ok(config)
     }
@@ -230,7 +232,7 @@ mod tests {
     fn run_date_is_now_without_a_pin() -> Result<()> {
         let run_date = parse("")?.run_date();
         assert!(
-            chrono::NaiveDateTime::parse_from_str(&run_date, RUN_DATE_FORMAT).is_ok(),
+            jiff::civil::DateTime::strptime(RUN_DATE_FORMAT, &run_date).is_ok(),
             "{run_date}"
         );
         Ok(())

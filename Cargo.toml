@@ -1,6 +1,6 @@
 [package]
 name = "inkwell"
-version = "0.2.3"
+version = "0.2.4"
 edition = "2024"
 description = "Inkwell - e-reader highlights to Obsidian Markdown"
 authors = ["Paul Healey"]
@@ -9,7 +9,7 @@ authors = ["Paul Healey"]
 clap = { version = "4.5", features = ["derive"] }
 scraper = "0.24"
 serde = { version = "1.0", features = ["derive"] }
-toml = "0.9"
+toml = "1"
 anyhow = "1.0"
 chrono = "0.4"
 

@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.3] - 2026-12-15
+
+### Changed
+
+- Dependency bump: crates updated to their latest compatible versions. No code changes.
+
 ## [0.2.2] - 2026-12-05
 
 ### Fixed

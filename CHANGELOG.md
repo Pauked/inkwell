@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.2.6] - 2026-12-15
+
+### Changed
+
+- scraper 0.24 → 0.29 (drops the unmaintained fxhash); no change to parsed output
+
 ## [0.2.5] - 2026-12-15
 
 ### Changed
